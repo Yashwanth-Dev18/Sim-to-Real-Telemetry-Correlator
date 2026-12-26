@@ -136,3 +136,47 @@ fix arrives. Process variance per step is 0.0004 and GPS variance is 0.16,
 both in squared m/s. The reported RMSE uses clean speed only for evaluation
 at GPS ticks. This demonstration assumes level, forward straight driving.
 The calibration uses the full recording, so this is an offline result.
+
+## Baseline error and parameter sensitivity
+
+Run after processing one or more synthetic steering recordings.
+
+```powershell
+python -m telemetry_calibration.sensitivity outputs/processed/step_2deg_20mps_seed101
+```
+
+Append more processed run directories to compare independent seeds.
+Results are written to `outputs/diagnostics/`.
+
+- `metrics.csv` compares the nominal simulator replay with processed
+  measurements. Replay starts from the recorded initial state and uses
+  every recorded control tick. Predicted IMU signals follow the same gap
+  pattern and offline filter as measurements. GPS comparisons use only
+  native fixes against instantaneous simulated ground speed. GPS sensor
+  smoothing can therefore contribute to the residual.
+- Each residual CSV and plot shows measured minus predicted values
+  alongside steering. Blank entries are excluded from scoring.
+  Mean signed error preserves direction. MAE averages absolute errors.
+  RMSE is the square root of the mean squared error. Both use the channel
+  unit (rad/s, m/s^2 or m/s). NRMSE divides RMSE by the observed range
+  on the same samples and multiplies by 100. A range at or below 1e-12
+  yields a blank percentage. Small or noisy ranges can skew comparisons.
+- `sensitivity.csv` records separate -10% and +10% changes to mass,
+  front and rear axle cornering stiffness and friction coefficient.
+  Each entry is the RMS difference from the nominal simulated response
+  over eight seconds at 100 Hz. The plot averages the two magnitudes.
+  Compare bars within a channel because their units differ.
+- `utilization.csv` and its plot show nominal combined axle force divided
+  by the available friction force (mu times static axle load). A value
+  of one means the axle has reached its limit.
+
+The sweep is independent of the sensor recordings. It uses initial speeds
+of 15 and 20 m/s. Straight runs apply 60% throttle from 1 to 3 s and
+50% braking from 5 to 7 s. Coasting turns apply a 2 or 6 degree step
+at 1 s. The straight runs isolate longitudinal mass effects. In the
+2 degree runs, changing friction has zero effect on yaw rate. For the
+6 degree step, the mean RMS yaw response to friction rises from 0.00059
+rad/s at 15 m/s to 0.01732 rad/s at 20 m/s. Both axles reach their
+limits in the faster run. This supports using small steps for stiffness
+and the faster large step for grip. Sensitivity alone cannot establish
+that the parameters can be estimated uniquely.

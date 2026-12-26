@@ -88,3 +88,51 @@ Butterworth filter applied forward and backward. This offline model
 uses future samples and can distort endpoints. Both clocks use simulated
 seconds. The eight-second run includes 801 IMU and 81 GPS samples.
 
+
+## Synchronize and filter telemetry
+
+After generating a sensor run, use the project environment to run
+
+```powershell
+python -m telemetry_calibration.processing outputs/sensors/step_2deg_20mps_seed101
+```
+
+Supply additional run directories separated by spaces. The command reads
+only the raw subdirectory of each step test. It refreshes derived files
+under `outputs/processed/<run>/` and a separate `straight_fusion.csv`.
+
+- `correlation.csv` compares the original and logged steering commands at
+  10 ms increments within +/-200 ms. The highest normalized correlation
+  estimates the common logger delay. Subtract it from both arrival clocks.
+  Comparing steering to yaw here would include the vehicle response time.
+  Flat, weak, tied and boundary peaks are rejected. This assumes a constant
+  shared delay on the sampling grid.
+- `aligned.csv` covers the common time interval at 100 Hz. Commands are
+  held between ticks. GPS speed is interpolated for display. Only
+  `gps_native` rows represent independent GPS observations. Missing
+  intervals remain blank. Identical duplicates collapse and conflicting
+  timestamps fail validation.
+- IMU columns retain measured (`_raw`), bias and drift corrected
+  (`_corrected`) and filtered (unsuffixed) readings in SI units.
+  A second-order 5 Hz Butterworth filter runs forward and backward on
+  each uninterrupted interval. This requires future data. Use
+  `imu_usable` to exclude missing commands, gaps and 0.30 s of filter
+  margin at each end of each IMU interval. The margin is a heuristic.
+- `diagnostics.json` reports internal missing samples, delay, offsets,
+  drift slopes, excluded ticks, quiet yaw standard deviation and peak
+  absolute yaw rate before and after filtering.
+
+A separate synthetic straight drive (seed 303) supplies drift estimates
+by linear regression. Yaw and lateral acceleration should be zero on
+the straight. Forward acceleration should be zero only during the
+stationary calibration windows (before 1.9 s and from 32 s onward).
+The step tests share those sensor characteristics. Each test re-estimates
+yaw and lateral offsets from its first 0.8 s. The forward channel keeps
+its independent calibration because coasting produces real deceleration.
+
+The straight-drive demonstration integrates calibrated forward acceleration
+at 100 Hz. A scalar Kalman filter adjusts speed only when a new 10 Hz GPS
+fix arrives. Process variance per step is 0.0004 and GPS variance is 0.16,
+both in squared m/s. The reported RMSE uses clean speed only for evaluation
+at GPS ticks. This demonstration assumes level, forward straight driving.
+The calibration uses the full recording, so this is an offline result.

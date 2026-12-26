@@ -1,0 +1,5 @@
+profile = "step_steering"
+steering_deg = 2.0
+initial_state = [0.0, 0.0, 0.0, 20.0, 0.0, 0.0]
+duration_s = 8.0
+dt_s = 0.01

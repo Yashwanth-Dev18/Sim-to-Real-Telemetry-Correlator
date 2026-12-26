@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sim-to-real-telemetry-correlator"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "realtime-vehicle-dynamics-simulator @ git+https://github.com/Yashwanth-Dev18/Realtime-Vehicle-Dynamics-Simulator.git@e06540f26bd4dba0d9ce5ce69e96878c525924be",
+  "numpy", "pandas", "scipy", "matplotlib",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

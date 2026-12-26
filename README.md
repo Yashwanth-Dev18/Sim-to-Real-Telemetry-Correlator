@@ -180,3 +180,56 @@ rad/s at 15 m/s to 0.01732 rad/s at 20 m/s. Both axles reach their
 limits in the faster run. This supports using small steps for stiffness
 and the faster large step for grip. Sensitivity alone cannot establish
 that the parameters can be estimated uniquely.
+
+## Estimate tire parameters from synthetic telemetry
+
+From the repository root, run
+
+```powershell
+python -m telemetry_calibration.calibration
+```
+
+The command reuses existing step logs and generates missing ones. It
+processes each recording once before fitting. Only the recorded controls,
+initial state, measured yaw rate, ground speed and validity masks enter
+the objective. Mass remains 1500 kg. The nominal simulator stays fixed.
+
+1. Estimate front and rear axle stiffness together from 2 degree steps
+   at 20 and 15 m/s. Bounds are 40,000 to 120,000 N/rad per axle.
+   Start at (80,000, 80,000) and (60,000, 90,000) N/rad.
+2. Keep the selected stiffnesses fixed. Estimate friction from a 6 degree
+   step at 20 m/s with bounds 0.4 to 1.2 and starts 0.9 and 0.6.
+   Count grip-limited ticks at each start. Reject inactive starts,
+   failed solves and locally rank-deficient fits in the selection.
+
+SciPy trust-region reflective least squares minimizes half the sum of
+squared residuals. Parameter scales are 80,000 N/rad and 0.9 for grip.
+For each channel in each run, divide measured minus predicted samples
+by the assumed noise standard deviation and the square root of the
+valid sample count. This gives equal weight to mean squared standardized
+errors across channels despite different sampling rates. The yaw scale
+is 0.003 rad/s from filtered straight-line scatter. GPS uses 0.4 m/s.
+Predicted yaw receives the same offline filter. Speed uses native GPS
+ticks only. Filtering correlates adjacent errors, so these weights are
+an approximation.
+
+### Calibration results
+
+| Seeds (20 m/s, 15 m/s, large step) | Cf (N/rad) | Cr (N/rad) | Grip |
+|---|---:|---:|---:|
+| 101, 201, 301 | 66,437 | 71,997 | 0.748967 |
+| 102, 202, 302 | 68,163 | 73,638 | 0.748362 |
+| Mean | 67,300 | 72,818 | 0.748664 |
+
+Both groups share a straight-line sensor calibration. Two independent
+step-noise realizations give a preliminary indication of variability.
+Performance on other maneuvers still requires separate evaluation.
+
+Under `outputs/calibration/`, each `fit_*.json` records bounds, starting
+points, scaled Jacobian singular values, active bounds, cost, optimality
+and termination reasons. Evaluation history includes finite-difference
+probes and rejected trials. Its length can exceed SciPy's reported
+`nfev`. Neither count represents accepted iterations. The lowest-cost
+eligible start wins each stage. `estimates.csv` and `spread.csv` summarize
+the fits. `candidate.json` contains the mean parameter set, simulator
+revision, sensor calibration, weights and environment versions.

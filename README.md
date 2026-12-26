@@ -233,3 +233,49 @@ probes and rejected trials. Its length can exceed SciPy's reported
 eligible start wins each stage. `estimates.csv` and `spread.csv` summarize
 the fits. `candidate.json` contains the mean parameter set, simulator
 revision, sensor calibration, weights and environment versions.
+
+## Held-out synthetic validation
+
+After calibration, run the following from the project root.
+
+```powershell
+python -m telemetry_calibration.validation
+python -m pytest -q
+```
+
+The evaluator saves the candidate, sensor correction coefficients, source
+fingerprints and test cases in `outputs/validation/frozen.json` before
+generating measurements. Changed settings require a separate directory
+via `--output`. The two eight-second maneuvers start at 20 m/s.
+
+- Double lane change (seed 401) uses two opposing 3 degree steering cycles.
+- Braking in a turn (seed 402) applies 6 degrees at 1 s and 60% braking at 2 s.
+
+Each model replays identical commands from the same initial state.
+Both use the same measured timestamps and masks, with 741 usable IMU
+samples and 81 native speed fixes per maneuver. Positive improvement
+means the error decreased. The percentage is 100 times one minus the
+candidate error divided by baseline error. Near-zero baselines leave
+the percentage undefined.
+
+| Maneuver | Channel | Baseline RMSE | Candidate RMSE | Reduction |
+|---|---|---:|---:|---:|
+| Lane change | Yaw rate (rad/s) | 0.012370 | 0.002984 | 75.88% |
+| Lane change | Lateral acceleration (m/s^2) | 0.234659 | 0.024988 | 89.35% |
+| Lane change | Forward acceleration (m/s^2) | 0.016170 | 0.014811 | 8.40% |
+| Lane change | Ground speed (m/s) | 0.359202 | 0.357283 | 0.53% |
+| Braking in a turn | Yaw rate (rad/s) | 0.041774 | 0.003445 | 91.75% |
+| Braking in a turn | Lateral acceleration (m/s^2) | 0.787342 | 0.021860 | 97.22% |
+| Braking in a turn | Forward acceleration (m/s^2) | 0.710576 | 0.018813 | 97.35% |
+| Braking in a turn | Ground speed (m/s) | 0.816591 | 0.364928 | 55.31% |
+
+See `scores.csv` in the validation directory for MAE, RMSE, signed mean
+error, normalized RMSE and changes. Each maneuver directory contains
+the recording, aligned measurements, predictions and signed residuals.
+Separate clean scores compare unfiltered predictions against all 801
+simulated samples after measured scoring. For lane-change speed the
+clean baseline RMSE was only 0.02134 m/s, far below the simulated GPS
+noise scale of 0.4 m/s. The small measured speed gain should be interpreted
+cautiously. Each maneuver uses one noise realization and both models
+share the same equations as the synthetic reference. These results
+cannot establish physical vehicle accuracy.

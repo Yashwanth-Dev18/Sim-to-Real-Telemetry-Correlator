@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 from vehicle_sim.dynamics import vehicle_dynamics
+from vehicle_sim.inputs import double_lane_change, braking_cornering
 
 from .plant_adapter import CONTROL, STATE, Experiment, NOMINAL, run
 from .sensors import CHANNELS, sample
@@ -22,16 +23,23 @@ def clean_signals(x, u, parameters):
                 ay_mps2=dx[:, 4] + r*vx, ground_speed_mps=np.hypot(vx, vy))
 
 
-def generate(case, seed, root=Path("outputs/sensors")):
+def generate(case, seed, root=Path("outputs/sensors"), *, held_out=False):
     """Publish a complete run only after all tables have been written."""
     if seed < 0:
         raise ValueError("Use a nonnegative seed")
     root = Path(root)
     target = root / f"step_{case.steering_deg:g}deg_{case.initial_state[3]:g}mps_seed{seed}"
+    commands = None
+    if held_out:
+        profiles = {"double_lane_change": double_lane_change, "braking_cornering": braking_cornering}
+        profile = profiles[case.profile]
+        ticks = np.arange(round(case.duration_s/case.dt_s)+1)*case.dt_s
+        commands = np.array([profile(t, steering_deg=case.steering_deg) for t in ticks])
+        target = root/"recording"
     if target.exists():
         raise FileExistsError(f"Preserving {target}. Choose a new seed or output root.")
     reference = replace(NOMINAL, Cf=68000., Cr=74000., mu=.75)
-    t, x, u, _ = run(case, reference)
+    t, x, u, _ = run(case, reference, commands)
     truth = clean_signals(x, u, reference)
     delay = .05
     imu, gps = sample(t, truth, u[:, 2], seed, delay_s=delay)

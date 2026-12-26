@@ -10,7 +10,7 @@ from vehicle_sim.simulation import simulate
 
 from . import alignment, filters, sensors
 from .experiments import clean_signals
-from .plant_adapter import NOMINAL
+from .plant_adapter import NOMINAL, HELD_OUT
 
 IMU = ("yaw_rate_radps", "ay_mps2", "ax_mps2")
 COMMANDS = ("throttle", "brake", "delta_rad")
@@ -56,9 +56,9 @@ def process(raw, coefficients):
     """Read only the public raw directory. Return new tables and diagnostics."""
     manifest = json.loads((raw/"manifest.json").read_text(encoding="utf8"))
     case = manifest["experiment"]
-    if (case["profile"] != "step_steering" or any(case["initial_state"][4:])
+    if (case["profile"] not in HELD_OUT | {"step_steering"} or any(case["initial_state"][4:])
             or (manifest["imu_hz"], manifest["gps_hz"], case["dt_s"]) != (100, 10, .01)):
-        raise ValueError("Expected a straight start and standard step-test clocks")
+        raise ValueError("Expected a straight start and standard recording clocks")
     controls, nc = alignment.read_log(raw/"controls.csv", "time_s", COMMANDS, .01)
     imu, ni = alignment.read_log(raw/"imu.csv", "arrival_s", ["sync_delta_rad", *IMU], .01)
     gps, ng = alignment.read_log(raw/"gps.csv", "arrival_s", ["ground_speed_mps"], .1)
